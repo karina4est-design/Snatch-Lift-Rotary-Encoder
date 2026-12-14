@@ -278,124 +278,125 @@ def simulasi(s0, I, langkah_waktu):
 # 7. MENJALANKAN SEMUA VARIASI
 # ==================================================
 
-rekap = []
-konvergensi = []
+if __name__ == "__main__":
+    rekap = []
+    konvergensi = []
 
-print("=" * 58)
-print("SIMULASI DINAMIKA ROTASI DRUM HOIST CRANE")
-print("FENOMENA SNATCH LIFT")
-print("=" * 58)
+    print("=" * 58)
+    print("SIMULASI DINAMIKA ROTASI DRUM HOIST CRANE")
+    print("FENOMENA SNATCH LIFT")
+    print("=" * 58)
 
-for nama, s0, I in skenario:
+    for nama, s0, I in skenario:
 
-    hasil, evaluasi = simulasi(s0, I, dt)
+        hasil, evaluasi = simulasi(s0, I, dt)
 
-    # Pemeriksaan kondisi fisika
-    assert all(baris[4] >= 0 for baris in hasil)
-    assert all(baris[7] >= 0 for baris in hasil)
+        # Pemeriksaan kondisi fisika
+        assert all(baris[4] >= 0 for baris in hasil)
+        assert all(baris[7] >= 0 for baris in hasil)
 
-    # Penyimpanan data setiap skenario
-    nama_file = folder_data / f"{nama}.csv"
+        # Penyimpanan data setiap skenario
+        nama_file = folder_data / f"{nama}.csv"
 
-    with open(nama_file, "w", newline="") as file:
+        with open(nama_file, "w", newline="") as file:
+
+            writer = csv.writer(file)
+
+            writer.writerow([
+                "t", "theta", "omega", "alpha",
+                "y", "v", "a", "T",
+                "tau_tali", "fase"
+            ])
+
+            writer.writerows(hasil)
+
+        # Menampilkan hasil
+        print(f"\nSKENARIO {nama}")
+        print(f"Panjang tali kendur : {s0} m")
+        print(f"Momen inersia       : {I} kg.m^2")
+        print(f"Waktu tali tegang   : {evaluasi['t_tegang']:.4f} s")
+
+        if evaluasi["t_angkat"] is not None:
+            print(f"Waktu terangkat     : {evaluasi['t_angkat']:.4f} s")
+        else:
+            print("Beban belum terangkat")
+
+        print(f"Omega maksimum      : {evaluasi['omega_max']:.4f} rad/s")
+        print(f"Alpha minimum       : {evaluasi['alpha_min']:.4f} rad/s^2")
+        print(f"Tegangan maksimum   : {evaluasi['T_max']:.2f} N")
+        print(f"DAF                 : {evaluasi['DAF']:.4f}")
+        print("-" * 58)
+
+        rekap.append([
+            nama,
+            s0,
+            I,
+            evaluasi["t_tegang"],
+            evaluasi["t_angkat"],
+            evaluasi["omega_tegang"],
+            evaluasi["omega_max"],
+            evaluasi["alpha_min"],
+            evaluasi["T_max"],
+            evaluasi["DAF"]
+        ])
+
+        # Uji konvergensi langkah waktu
+        for h in [0.001, 0.0005, 0.00025]:
+
+            _, uji = simulasi(s0, I, h)
+
+            konvergensi.append([
+                nama, h, uji["T_max"],
+                uji["alpha_min"], uji["DAF"]
+            ])
+
+
+    # ==================================================
+    # 8. MENYIMPAN REKAPITULASI
+    # ==================================================
+
+    with open(
+        folder_data / "rekap.csv",
+        "w", newline=""
+    ) as file:
 
         writer = csv.writer(file)
 
         writer.writerow([
-            "t", "theta", "omega", "alpha",
-            "y", "v", "a", "T",
-            "tau_tali", "fase"
+            "Skenario",
+            "Tali_kendur",
+            "Inersia",
+            "Waktu_tegang",
+            "Waktu_angkat",
+            "Omega_tegang",
+            "Omega_max",
+            "Alpha_min",
+            "T_max",
+            "DAF"
         ])
 
-        writer.writerows(hasil)
+        writer.writerows(rekap)
 
-    # Menampilkan hasil
-    print(f"\nSKENARIO {nama}")
-    print(f"Panjang tali kendur : {s0} m")
-    print(f"Momen inersia       : {I} kg.m^2")
-    print(f"Waktu tali tegang   : {evaluasi['t_tegang']:.4f} s")
 
-    if evaluasi["t_angkat"] is not None:
-        print(f"Waktu terangkat     : {evaluasi['t_angkat']:.4f} s")
-    else:
-        print("Beban belum terangkat")
+    with open(
+        folder_data / "konvergensi.csv",
+        "w", newline=""
+    ) as file:
 
-    print(f"Omega maksimum      : {evaluasi['omega_max']:.4f} rad/s")
-    print(f"Alpha minimum       : {evaluasi['alpha_min']:.4f} rad/s^2")
-    print(f"Tegangan maksimum   : {evaluasi['T_max']:.2f} N")
-    print(f"DAF                 : {evaluasi['DAF']:.4f}")
-    print("-" * 58)
+        writer = csv.writer(file)
 
-    rekap.append([
-        nama,
-        s0,
-        I,
-        evaluasi["t_tegang"],
-        evaluasi["t_angkat"],
-        evaluasi["omega_tegang"],
-        evaluasi["omega_max"],
-        evaluasi["alpha_min"],
-        evaluasi["T_max"],
-        evaluasi["DAF"]
-    ])
-
-    # Uji konvergensi langkah waktu
-    for h in [0.001, 0.0005, 0.00025]:
-
-        _, uji = simulasi(s0, I, h)
-
-        konvergensi.append([
-            nama, h, uji["T_max"],
-            uji["alpha_min"], uji["DAF"]
+        writer.writerow([
+            "Skenario",
+            "dt",
+            "T_max",
+            "Alpha_min",
+            "DAF"
         ])
 
-
-# ==================================================
-# 8. MENYIMPAN REKAPITULASI
-# ==================================================
-
-with open(
-    folder_data / "rekap.csv",
-    "w", newline=""
-) as file:
-
-    writer = csv.writer(file)
-
-    writer.writerow([
-        "Skenario",
-        "Tali_kendur",
-        "Inersia",
-        "Waktu_tegang",
-        "Waktu_angkat",
-        "Omega_tegang",
-        "Omega_max",
-        "Alpha_min",
-        "T_max",
-        "DAF"
-    ])
-
-    writer.writerows(rekap)
+        writer.writerows(konvergensi)
 
 
-with open(
-    folder_data / "konvergensi.csv",
-    "w", newline=""
-) as file:
-
-    writer = csv.writer(file)
-
-    writer.writerow([
-        "Skenario",
-        "dt",
-        "T_max",
-        "Alpha_min",
-        "DAF"
-    ])
-
-    writer.writerows(konvergensi)
-
-
-print("=" * 58)
-print("SELURUH SIMULASI SELESAI")
-print("Data tersimpan dalam folder data.")
-print("=" * 58)
+    print("=" * 58)
+    print("SELURUH SIMULASI SELESAI")
+    print("Data tersimpan dalam folder data.")
+    print("=" * 58)

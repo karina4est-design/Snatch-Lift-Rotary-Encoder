@@ -1,0 +1,43 @@
+HOIST DYNAMICS LAB — MODE EKSPLORASI BEBAS
+========================================
+Jalankan dari folder hasil ekstrak GUI_Hoist_Fleksibel:
+python -m pip install -r requirements_gui.txt
+python -m py_compile gui.py simulasi.py encoder_model.py model_fleksibel.py
+python -m streamlit run gui.py --server.port 8516
+
+Pilih Mode parameter di sidebar (di bawah menu navigasi).
+- Skenario penelitian: S1, S2, S3, I1, I3. Parameter acuan dt 0,001 s,
+  1024 PPR, 100 Hz. Hasil standar tetap bisa direproduksi.
+- Eksplorasi bebas: semua 12 nilai dapat diketik langsung. Tekan Jalankan
+  simulasi setelah mengubah input; hasil lama tetap diberi label sampai
+  run baru berhasil. Parameter hasil aktif dapat dilihat dan diekspor.
+- Quadrature x4 dan jendela evaluasi 0,5 detik tetap sama dengan penelitian.
+- Animasi mengikuti data hasil aktif. Bentuk alat tidak berskala.
+- Numerical Verification tetap menggunakan lima skenario asli. Tabel
+  MATLAB berasal dari hasil yang dikirim dalam chat, bukan MATLAB baru.
+- Model eksplorasi tidak otomatis terverifikasi untuk setiap parameter.
+- Input positif/non-negatif, batas komputasi 200.000 langkah/sampel,
+  skrining dt terhadap skala waktu model, dan syarat jendela transien
+  lengkap diterapkan agar hasil tidak dipaksakan ketika tidak valid.
+  Ini bukan sertifikasi keselamatan mesin.
+
+HASIL UJI:
+Model eksplorasi dengan parameter nominal persis sama (seluruh data dan
+evaluasi) dengan model penelitian pada 5 skenario x 3 dt.
+Contoh eksplorasi: m=110 kg, r=0,19 m, tau=270 N m, k=45000 N/m,
+c=180 N s/m, g=9,8 m/s2, s0=0,07 m, I=4 kg m2, dt=0,0008 s,
+durasi=3 s, PPR=1500, fs=125 Hz. T_max 3328,933 N, DAF 3,088064.
+Input massa nol ditolak. Seluruh kode lolos pemeriksaan sintaks.
+Tampilan Streamlit tidak dijalankan di lingkungan pembuat paket.
+
+FILE:
+simulasi.py         : model penelitian yang sama; tidak diubah dari GUI final.
+model_fleksibel.py  : fungsi dengan parameter lokal, persamaan sama.
+encoder_model.py    : fungsi asli encoder.
+gui.py              : dashboard, animasi, dan kedua mode.
+matlab_benchmark.csv: data pembanding tersimpan.
+.streamlit/config.toml : tema putih dan biru.
+requirements_gui.txt   : library GUI.
+
+Setelah versi baru berhasil, salin hanya isi paket ini ke folder proyek
+GitHub; jangan hapus data, grafik, file Gnuplot/MATLAB, atau .git.
