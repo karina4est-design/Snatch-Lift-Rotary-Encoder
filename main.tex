@@ -1,0 +1,384 @@
+\documentclass[conference,a4paper]{IEEEtran}
+\usepackage{microtype,placeins,adjustbox,listings}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,columns=fullflexible,keepspaces=true,frame=single,showstringspaces=false,captionpos=b,aboveskip=5pt,belowskip=5pt}
+\setlength{\parindent}{1em}
+\setlength{\parskip}{0pt}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,graphicx,booktabs,siunitx,float,tikz,hyperref}
+\usetikzlibrary{arrows.meta,positioning}
+\hypersetup{hidelinks}
+\renewcommand{\figurename}{Gambar}
+\renewcommand{\tablename}{Tabel}
+\renewcommand{\refname}{Daftar Pustaka}
+\renewcommand{\abstractname}{Abstrak}
+\newcommand{\graf}[2]{\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{grafik/#1.png}\caption{#2}\end{figure}}
+\title{Pemodelan dan Simulasi Dinamika Rotasi Drum Hoist Crane pada Fenomena \textit{Snatch Lift} dengan Pendekatan Pengukuran Rotary Encoder}
+\author{\IEEEauthorblockN{Karina Putri Fahma, Ramadhan Affan Al-Farizy}\IEEEauthorblockA{Departemen Teknik Instrumentasi, Fakultas Vokasi\\Institut Teknologi Sepuluh Nopember}}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+Pengangkatan beban dengan tali yang masih kendur menyebabkan drum hoist berputar sebelum menerima torsi lawan dari beban. Penelitian ini mempelajari respons transien tersebut melalui model rotasi drum dan translasi beban yang dihubungkan oleh tali elastis dengan redaman. Penyelesaian fase kendur dilakukan secara analitik, sedangkan fase berikutnya dihitung menggunakan metode Euler-Cromer. Lima skenario digunakan untuk membandingkan kelonggaran awal 0, 0,1 dan 0,2 m serta momen inersia 2, 5 dan 8 kg m$^2$. Pada inersia 5 kg m$^2$, kenaikan kelonggaran dari 0 menjadi 0,2 m meningkatkan tegangan puncak dari 1806,79 menjadi 4193,00 N dan menurunkan percepatan sudut minimum dari $-22,27$ menjadi $-117,72$ rad/s$^2$. Pada kelonggaran 0,1 m, peningkatan inersia dari 2 menjadi 8 kg m$^2$ mengurangi magnitudo percepatan sudut minimum dari 255,53 menjadi 44,45 rad/s$^2$. Encoder virtual 1024 PPR dengan pembacaan kuadratur empat kali dan frekuensi sampling 100 Hz menghasilkan RMSE posisi, kecepatan dan percepatan sudut masing-masing 0,000431 rad, 0,2116 rad/s dan 16,8815 rad/s$^2$ pada kondisi acuan. Perbandingan metrik puncak dengan MATLAB ode45 memberikan selisih relatif maksimum sekitar 0,50\%. Hasil menunjukkan bahwa kelonggaran dan inersia memengaruhi pembebanan transien, sedangkan diferensiasi data encoder memperbesar pengaruh kuantisasi. Hasil berlaku untuk model numerik, bukan penilaian kapasitas aman crane nyata.
+\end{abstract}
+\begin{IEEEkeywords}dinamika rotasi, snatch lift, hoist crane, Euler-Cromer, rotary encoder.\end{IEEEkeywords}
+\section{Pendahuluan}
+Hoist crane mengubah gerak rotasi penggerak menjadi perpindahan vertikal beban melalui drum dan tali. Pada kondisi awal pengangkatan, tali tidak selalu langsung menerima berat beban. Apabila terdapat kelonggaran, sebagian putaran awal drum digunakan untuk menggulung tali tanpa mengangkat beban. Keadaan ini berbeda dari sistem katrol ideal yang sejak awal menghubungkan perpindahan sudut katrol dengan perpindahan beban. Pada saat kelonggaran habis, tali mulai meregang dan gaya tarik bertambah. Pengambilan kelonggaran secara cepat dikenal sebagai \textit{snatch lift}.
+
+Permasalahan yang ditinjau bukan hanya besarnya gaya tarik, melainkan perubahan gerak drum akibat gaya tersebut. Selama tali kendur, torsi penggerak dapat mempercepat drum tanpa torsi lawan dari tali. Setelah tali tegang, torsi lawan berubah menurut peregangan dan kecepatan relatif antara tali dan beban. Apabila torsi lawan melebihi torsi penggerak, percepatan sudut menjadi negatif meskipun drum masih bergerak dalam arah penggulungan. Hukum Newton untuk rotasi menjadi dasar untuk menjelaskan perubahan tersebut \cite{openstax}.
+
+Dalam bidang instrumentasi, perubahan gerak drum dapat diamati menggunakan rotary encoder. Encoder incremental menghasilkan informasi perubahan posisi sudut melalui cacahan pulsa. Kecepatan dan percepatan sudut tidak diperoleh langsung dari cacahan, tetapi dihitung melalui perubahan posisi terhadap waktu. Karena itu, hasil pengukuran ketiga besaran tidak memiliki karakteristik galat yang sama. Penelitian ini menggunakan encoder virtual agar pengaruh kuantisasi dan sampling dapat dipisahkan dari ketidakpastian mekanis sensor nyata.
+\subsection{Kajian penelitian terdahulu}
+Kajian dinamika crane pada kondisi percepatan dan pengereman menunjukkan perlunya memperhitungkan kekakuan, redaman, dan massa efektif komponen \cite{colic}. Urbaś dan rekan menggunakan model rantai kinematik yang mempertimbangkan geometri beban, momen inersia beban, serta fleksibilitas penggerak dan tali \cite{urbas}. Kedua kajian tersebut memberikan konteks bagi pemilihan model sederhana pada penelitian ini, tetapi tidak identik dengan konfigurasi drum tunggal yang digunakan.
+
+Pengangkatan dari permukaan kaku dan optimasi pembebanan tali merupakan topik yang berkaitan dengan perubahan gaya selama awal pengangkatan \cite{volianiuk,chovnyuk,nyezhentsev}. Studi parametrik Mitrev dan rekan secara khusus membandingkan tali awal kendur dan tegang, serta melaporkan beban puncak yang lebih tinggi pada kondisi kendur \cite{mitrev}. Hasil tersebut menjadi dasar pemilihan kelonggaran awal sebagai variabel penelitian, bukan sumber angka hasil simulasi pada paper ini.
+
+Kajian pembebanan crane lepas pantai dan gerak vertikal crane terapung memberikan konteks tambahan mengenai respons terhadap kondisi pembebanan yang berubah \cite{tomasi,chang}. Kondisi lingkungan tersebut tidak dimasukkan dalam model ini. Fokus penelitian adalah hubungan respons rotasi drum dengan gaya tarik tali serta kemampuan encoder virtual merepresentasikan respons tersebut.
+
+\subsection{Rumusan masalah dan tujuan}
+Rumusan masalah pertama adalah bagaimana pengaruh kelonggaran awal tali dan momen inersia terhadap respons dinamika rotasi drum pada fenomena snatch lift. Rumusan masalah kedua adalah bagaimana karakteristik pengukuran encoder virtual dalam mengestimasi posisi, kecepatan dan percepatan sudut. Tujuannya ialah memperoleh model yang dapat dihitung ulang, membandingkan respons lima skenario secara terkontrol dan mengevaluasi galat estimasi encoder terhadap keluaran model fisika.
+\subsection{Batasan dan hipotesis}
+Sistem menggunakan satu drum dengan radius tetap, satu tali tak bermassa dan satu beban yang bergerak vertikal. Torsi motor konstan, gesekan poros diabaikan, serta kekakuan dan redaman tali tidak divariasikan. Kontak ulang dengan lantai menghentikan integrasi. Parameter merupakan nilai nominal studi numerik, bukan spesifikasi crane tertentu \cite{project}. Kelonggaran yang lebih panjang diperkirakan meningkatkan kecepatan drum ketika tali mulai tegang. Inersia yang lebih besar diperkirakan mengurangi percepatan awal. Pengaruh inersia terhadap tegangan puncak perlu diperiksa karena tegangan juga dipengaruhi gerak beban.
+\section{Model Fisika}
+\subsection{Diagram sistem dan konvensi tanda}
+\begin{figure}[!htbp]\centering
+\begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}[>=Stealth,scale=1.1]
+\draw[thick] (0,3) circle (.8);\fill (0,3) circle (.05);\draw[->] (0,3)--(.8,3) node[midway,above]{$r$};
+\draw[->,thick] (120:.01) ++(0,3) ++(120:1.05) arc(120:30:1.05) node[right]{$\tau_m,\omega$};
+\draw[thick] (.8,3)--(.8,1.8);\draw[thick] (.8,1.8)--(.6,1.65)--(1,1.5)--(.6,1.35)--(1,1.2)--(.8,1.05)--(.8,.8);
+\draw[thick] (.3,0) rectangle (1.3,.8) node[midway]{$m$};\draw[thick] (-.2,0)--(2,0);
+\draw[->,thick] (1.5,.4)--(1.5,1.3) node[above]{$T$};\draw[->,thick] (1.8,.7)--(1.8,.1) node[right]{$mg$};\draw[->] (2.5,.2)--(2.5,1.5) node[above]{$+y$};\node[left] at (-.2,1.5){$k,c$};\node[left] at (-.8,3){$I$};
+\end{tikzpicture}\end{adjustbox}\caption{Skema konseptual drum, tali elastis dan beban. Arah penggulungan dan perpindahan ke atas ditetapkan positif.}\end{figure}
+Sudut drum dinyatakan dengan $\theta$ dalam radian, sedangkan $y$ menyatakan perpindahan beban dari lantai. Kecepatan sudut dan percepatan sudut masing-masing merupakan turunan pertama dan kedua posisi sudut:
+\begin{equation}\omega=\frac{d\theta}{dt},\qquad \alpha=\frac{d\omega}{dt}.\end{equation}
+Dengan asumsi tidak terjadi slip antara tali dan permukaan drum, panjang tali yang digulung adalah $r\theta$ dan laju penggulungan adalah $r\omega$. Hubungan ini tidak berarti $y=r\theta$ karena sebagian panjang gulungan digunakan untuk menghabiskan kelonggaran dan meregangkan tali.
+Asumsi tanpa slip merupakan penyederhanaan penting. González-Carbajal mengembangkan model interaksi drum dan tali yang mempertimbangkan elastisitas serta gesekan Coulomb, termasuk kondisi slip parsial \cite{gonzalez}. Escalona membahas kontak tali dan sheave pada kondisi transien \cite{escalona}. Sheave tidak identik dengan drum penggulung; kedua kajian digunakan untuk menunjukkan batas penyederhanaan hubungan kinematik, bukan untuk menyatakan bahwa model kontak tersebut telah diimplementasikan.
+
+\subsection{Momen inersia dan persamaan torsi}
+Momen inersia menyatakan distribusi massa terhadap sumbu rotasi, $I=\int \rho^2\,dm$, dengan $\rho$ jarak elemen massa terhadap sumbu. Untuk silinder pejal homogen diperoleh $I=Mr^2/2$. Dalam model ini $I$ ditetapkan langsung sebagai inersia efektif. Torsi gaya tarik tali bekerja secara tangensial sehingga besarnya $rT$. Dengan arah penggulungan positif, hukum Newton memberikan
+\begin{align}\sum\tau&=I\alpha,\\ \tau_m-rT&=I\frac{d\omega}{dt},\\ \alpha&=\frac{\tau_m-rT}{I}.\label{eq:alpha}\end{align}
+Satuan ruas kanan adalah N m/(kg m$^2$), setara dengan s$^{-2}$ atau rad/s$^2$. Untuk torsi 250 N m dan radius 0,2 m, batas perubahan tanda percepatan sudut terjadi pada $T=1250$ N. Batas tersebut lebih tinggi daripada berat beban 981 N. Oleh sebab itu beban dapat mulai terangkat ketika drum masih mengalami percepatan positif. Kedua peristiwa tersebut tidak boleh dianggap terjadi bersamaan.
+\subsection{Model elastisitas tali}
+Peregangan efektif dihitung dari selisih panjang gulungan, perpindahan beban dan kelonggaran awal:
+\begin{align}x&=r\theta-y-s_0,\\\dot{x}&=r\omega-v.\end{align}
+Tali direpresentasikan dengan model pegas dan peredam paralel (Kelvin-Voigt). Pegas menghasilkan gaya $kx$, sedangkan peredam menghasilkan gaya $c\dot{x}$. Karena tali tidak dapat mendorong beban, model gaya tarik menjadi
+\begin{equation}T=\begin{cases}0,&x<0,\\\max(0,kx+c\dot{x}),&x\geq0.\end{cases}\end{equation}
+Kekakuan memiliki satuan N/m dan redaman N s/m sehingga kedua suku menghasilkan satuan N. Implementasi memakai toleransi $10^{-12}$ m di batas kelonggaran dan membatasi bagian peregangan pegas agar tidak negatif. Pada $x=0$ dengan $\dot{x}>0$, gaya redaman dapat langsung muncul. Perubahan gaya ini merupakan konsekuensi idealisasi elemen redaman, bukan bukti bahwa tali nyata mengalami diskontinuitas gaya dengan bentuk yang sama.
+Pada sistem hoist yang lebih kompleks, fleksibilitas tali dapat menghasilkan getaran elastis dan fluktuasi tegangan yang memerlukan model parameter terdistribusi \cite{zhang,ding}. Penelitian ini memilih satu elemen pegas dan peredam agar hubungan antara peregangan, gaya tarik, dan torsi lawan dapat dianalisis secara langsung. Konsekuensinya, rambatan gelombang tegangan sepanjang tali dan interaksi antartali tidak dapat direpresentasikan.
+
+\subsection{Persamaan translasi dan kontak lantai}
+Gaya pada beban terdiri dari tegangan tali, berat dan gaya normal lantai $N$. Persamaan translasi adalah $T+N-mg=ma$. Selama $T\leq mg$ dan beban masih berada di lantai, $N=mg-T$ sehingga $a=0$. Setelah $T>mg$, gaya normal hilang dan $a=(T-mg)/m$. Pada fase udara, sistem persamaan keadaan menjadi
+\begin{equation}\frac{d}{dt}\begin{bmatrix}\theta\\\omega\\y\\v\end{bmatrix}=\begin{bmatrix}\omega\\(\tau_m-rT)/I\\v\\(T-mg)/m\end{bmatrix}.
+\end{equation}
+Gerak drum memengaruhi gaya tarik melalui $r\theta$ dan $r\omega$, sementara gerak beban mengurangi peregangan melalui $y$ dan $v$. Kopling tersebut menyebabkan respons tidak dapat diperoleh dengan menganggap torsi lawan selalu sebesar $mgr$.
+\subsection{Solusi analitik fase kendur}
+Pada fase awal $T=0$ dan $y=v=0$. Integrasi dengan keadaan awal diam memberikan
+\begin{align}\alpha_0&=\tau_m/I,\\\omega(t)&=\tau_m t/I,\\\theta(t)&=\tau_m t^2/(2I).\end{align}
+Saat $r\theta=s_0$, diperoleh
+\begin{equation}t_s=\sqrt{\frac{2Is_0}{r\tau_m}},\qquad \omega_s=\sqrt{\frac{2\tau_m s_0}{Ir}}.\label{eq:slack}\end{equation}
+Untuk S2, $t_s=\sqrt{2(5)(0,1)/(0,2\cdot250)}=0,14142$ s dan $\omega_s=7,0711$ rad/s. Energi kinetik rotasi saat batas tersebut adalah $I\omega_s^2/2=\tau_m s_0/r=125$ J. Menariknya, pada kelonggaran dan torsi yang sama, energi ini tidak bergantung pada inersia. Inersia mengubah kecepatan dan waktu untuk mencapai batas, bukan kerja motor selama fase kendur ideal.
+\subsection{Pembebanan dinamis}
+Faktor amplifikasi dinamis didefinisikan sebagai $\mathrm{DAF}=T_{\max}/mg$. Besaran ini menunjukkan perbandingan gaya puncak dengan berat statis. Hubungannya dengan percepatan sudut minimum dalam jendela yang sama adalah
+\begin{equation}\alpha_{\min}=\frac{\tau_m-rmg\,\mathrm{DAF}}{I}.\end{equation}
+DAF tidak dapat digunakan sendiri untuk menilai keamanan karena kapasitas tali, sambungan dan struktur crane tidak diketahui.
+\section{Metode Numerik dan Implementasi Program}
+\subsection{Parameter dan rancangan eksperimen}
+\begin{table}[H]\centering\caption{Parameter nominal model}\adjustbox{max width=\linewidth}{\begin{tabular}{lll}\toprule Parameter&Nilai&Satuan\\\midrule Massa beban&100&kg\\Radius drum&0,2&m\\Torsi motor&250&N m\\Kekakuan&50000&N/m\\Redaman&200&N s/m\\Gravitasi&9,81&m/s$^2$\\Langkah waktu utama&0,001&s\\Durasi maksimum&5&s\\Jendela transien&0,5&s\\\bottomrule\end{tabular}}\end{table}
+\begin{table}[H]\centering\caption{Skenario pengujian}\adjustbox{max width=\linewidth}{\begin{tabular}{lrr}\toprule Skenario&$s_0$ (m)&$I$ (kg m$^2$)\\\midrule S1&0&5\\S2&0,1&5\\S3&0,2&5\\I1&0,1&2\\I3&0,1&8\\\bottomrule\end{tabular}}\end{table}
+S2 digunakan sebagai acuan bersama. Kelompok S mengubah kelonggaran dengan inersia tetap, sedangkan kelompok I mengubah inersia dengan kelonggaran tetap. Desain ini memungkinkan pengaruh masing-masing parameter ditinjau tanpa mencampur perubahan keduanya. Durasi integrasi aktual pada program adalah 5 s, sedangkan grafik mekanika menampilkan 1 s pertama. Evaluasi puncak menggunakan jendela 0,5 s sejak tali tegang agar setiap skenario memperoleh durasi pengamatan transien yang sama.
+\subsection{Metode Euler-Cromer}
+Fase kendur dihitung menggunakan solusi analitik. Setelah batas kelonggaran tercapai, percepatan dihitung dari keadaan saat ini dan kecepatan diperbarui sebelum posisi. Untuk langkah $h$ diperoleh
+\begin{align}\omega_{n+1}&=\omega_n+h\alpha_n,\\\theta_{n+1}&=\theta_n+h\omega_{n+1},\\v_{n+1}&=v_n+ha_n,\\y_{n+1}&=y_n+hv_{n+1}.\end{align}
+Perbedaan dari Euler eksplisit terletak pada penggunaan kecepatan baru untuk menghitung posisi. Pada fase lantai, $y$ dan $v$ tetap nol. Ketika tegangan pada akhir langkah melebihi berat, program mencari waktu peralihan menggunakan pembagian interval menjadi dua sebanyak 30 iterasi. Setelah itu integrasi dilanjutkan dalam fase udara. Pembagian interval memperhalus lokasi peristiwa pada pendekatan langkah tersebut, tetapi tidak menghilangkan galat diskretisasi Euler-Cromer.
+\subsection{Implementasi fungsi mekanika dalam Python}
+\begin{lstlisting}[language=Python,caption={Fungsi tegangan tali dari simulasi.py}]
+def hitung_tegangan(keadaan, s0):
+
+    theta, omega, y, v = keadaan
+
+    x = r * theta - y - s0
+    x_dot = r * omega - v
+
+    if x < -1e-12:
+        T = 0.0
+    else:
+        T = max(0.0, k * max(0.0, x) + c * x_dot)
+
+    return T
+\end{lstlisting}
+Fungsi tersebut menerima empat keadaan sistem sekaligus. Toleransi $10^{-12}$ m digunakan agar pembulatan bilangan pada batas fase tidak langsung dianggap sebagai kelonggaran. Pembatas pada suku pegas dan gaya total memiliki fungsi berbeda: pembatas pertama mencegah peregangan negatif pada batas numerik, sedangkan pembatas kedua memastikan tali tidak menghasilkan gaya tekan. Dengan demikian, ketika beban bergerak lebih cepat daripada laju gulungan, kontribusi redaman dapat mengurangi tegangan hingga nol.
+\begin{lstlisting}[language=Python,caption={Perhitungan percepatan rotasi dan translasi}]
+def hitung_percepatan(keadaan, s0, I, terangkat):
+
+    T = hitung_tegangan(keadaan, s0)
+
+    tau_tali = T * r
+
+    # Hukum Newton rotasi
+    alpha = (tau_motor - tau_tali) / I
+
+    # Hukum Newton translasi
+    if terangkat:
+        a = (T - m * g) / m
+    else:
+        a = 0.0
+
+    return T, tau_tali, alpha, a
+\end{lstlisting}
+Status \texttt{terangkat} menentukan apakah gaya normal lantai masih diperlukan. Percepatan translasi ditahan nol selama kontak, tetapi percepatan rotasi tetap dihitung karena drum masih dapat bergerak. Pemisahan ini mencegah beban jatuh menembus lantai pada kondisi awal. Fungsi langkah berikutnya memakai percepatan dari keadaan lama dan memperbarui kecepatan terlebih dahulu.
+\begin{lstlisting}[language=Python,caption={Langkah integrasi Euler-Cromer}]
+def langkah_simulasi(keadaan, h, s0, I, terangkat):
+
+    theta, omega, y, v = keadaan
+
+    T, tau_tali, alpha, a = hitung_percepatan(
+        keadaan, s0, I, terangkat
+    )
+
+    # Dinamika rotasi
+    omega_baru = omega + alpha * h
+    theta_baru = theta + omega_baru * h
+
+    # Dinamika translasi
+    if terangkat:
+        v_baru = v + a * h
+        y_baru = y + v_baru * h
+    else:
+        v_baru = 0.0
+        y_baru = 0.0
+
+    return (
+        theta_baru,
+        omega_baru,
+        y_baru,
+        v_baru
+    )
+\end{lstlisting}
+Pada fase udara, kedua pasangan posisi dan kecepatan diperbarui dengan langkah yang sama. Pada fase lantai, posisi dan kecepatan beban tetap nol. Ketika status kontak berubah, program utama membagi interval untuk mendekati waktu gaya tarik melampaui berat. Hal ini penting karena langkah tetap 1 ms tidak selalu bertepatan dengan waktu pengangkatan.
+\subsection{Alur komputasi dan keterulangan}
+Program \texttt{simulasi.py} menghitung kelima skenario, menyimpan data keadaan dan melakukan uji langkah waktu. Program \texttt{encoder.py} membaca data S2 dan membentuk cacahan virtual. Gnuplot membaca CSV untuk membuat grafik, sedangkan \texttt{validasi\_matlab.m} menggunakan ode45 sebagai pembanding numerik. Perintah reproduksi adalah:
+\begin{verbatim}
+python simulasi.py
+python encoder.py
+gnuplot grafik.gp
+gnuplot "grafik encoder.gp"
+\end{verbatim}
+Pada MATLAB jalankan \texttt{validasi\_matlab}. Keluaran utama berupa data per skenario, rekap puncak, galat encoder, konvergensi dan pembanding MATLAB. Berkas asli disertakan terpisah dari sumber laporan agar perubahan penulisan tidak mengubah data simulasi.
+\subsection{Pengolahan grafik menggunakan Gnuplot}
+\begin{lstlisting}[caption={Pembacaan CSV untuk grafik kecepatan sudut}]
+plot "data/S1.csv" using 1:3 with lines ls 1 title "s0 = 0 m", \
+     "data/S2.csv" using 1:3 with lines ls 2 title "s0 = 0.1 m", \
+     "data/S3.csv" using 1:3 with lines ls 3 title "s0 = 0.2 m"
+\end{lstlisting}
+Kolom pertama CSV menyimpan waktu dan kolom ketiga menyimpan kecepatan sudut. Ketiga berkas dibaca pada sumbu yang sama sehingga perbedaan kurva berasal dari perubahan kelonggaran, bukan dari perubahan skala grafik. Rentang grafik ditetapkan 0 sampai 1 s dalam skrip asli, sedangkan integrasi tetap berlangsung sampai 5 s. Gnuplot tidak menghitung ulang persamaan gerak; perannya adalah menyajikan keluaran numerik Python.\par
+\subsection{Perancangan antarmuka simulasi berbasis web}
+Antarmuka Hoist Dynamics Lab dikembangkan menggunakan Streamlit agar pengguna dapat menjalankan model tanpa mengubah kode Python secara langsung. Pengguna memilih mode skenario penelitian atau eksplorasi bebas pada panel sebelah kiri. Mode pertama mempertahankan kombinasi parameter yang digunakan dalam eksperimen numerik, sedangkan mode kedua menyediakan ruang untuk mempelajari pengaruh perubahan parameter di luar kombinasi tersebut. Pemisahan ini diperlukan agar hasil eksplorasi tidak tertukar dengan data lima skenario yang digunakan dalam pembahasan penelitian.
+
+Setelah tombol Jalankan simulasi dipilih, parameter aktif menjadi masukan bagi komputasi mekanika. Keadaan drum dan beban digunakan untuk membentuk grafik, animasi serta masukan bagi model encoder virtual. Langkah integrasi mekanika pada skenario S2 adalah 0,001 s, sedangkan interval sampling encoder adalah 0,01 s. Dengan demikian, pembaruan keadaan mekanis dan pembacaan sensor virtual merupakan dua proses dengan interval berbeda. Tampilan parameter hasil aktif membantu pengguna menelusuri kondisi yang menghasilkan grafik, terutama setelah melakukan perubahan pengaturan.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[node distance=4mm, every node/.style={font=\small}, b/.style={draw,rounded corners,align=center,text width=6cm,minimum height=7mm}]
+\node[b] (a) {Pemilihan skenario atau eksplorasi bebas};
+\node[b,below=of a] (b) {Parameter aktif dan kondisi awal};
+\node[b,below=of b] (c) {Integrasi mekanika Euler-Cromer};
+\node[b,below=of c] (d) {Data keadaan dan encoder virtual};
+\node[b,below=of d] (e) {Animasi, grafik, indikator dan data};
+\foreach \x/\y in {a/b,b/c,c/d,d/e} \draw[-{Latex}] (\x)--(\y);
+\end{tikzpicture}
+\caption{Alur konseptual pengoperasian antarmuka simulasi.}
+\end{figure}
+\section{Hasil dan Pembahasan}
+\begin{table}[H]\centering\caption{Waktu peristiwa dan respons kecepatan sudut}\adjustbox{max width=\linewidth}{\begin{tabular}{lrrrr}\toprule & $t_s$ (s)&$t_{angkat}$ (s)&$\omega_s$ (rad/s)&$\omega_{max}$ (rad/s)\\\midrule S1&0&0,06465&0&4,332\\S2&0,14142&0,15094&7,071&8,477\\S3&0,20000&0,20570&10,000&10,741\\I1&0,08944&0,09404&11,180&11,498\\I3&0,17889&0,19195&5,590&7,080\\\bottomrule\end{tabular}}\end{table}
+\begin{table}[H]\centering\caption{Puncak respons pada jendela transien}\adjustbox{max width=\linewidth}{\begin{tabular}{lrrr}\toprule Skenario&$\alpha_{min}$ (rad/s$^2$)&$T_{max}$ (N)&DAF\\\midrule S1&-22,272&1806,79&1,842\\S2&-83,409&3335,23&3,400\\S3&-117,720&4193,00&4,274\\I1&-255,527&3805,27&3,879\\I3&-44,446&3027,83&3,086\\\bottomrule\end{tabular}}\end{table}
+\subsection{Pengaruh kelonggaran terhadap kecepatan sudut}
+\graf{01_omega_kendur}{Kecepatan sudut untuk variasi kelonggaran awal tali.}
+Pada S1 tidak terdapat interval putaran bebas dengan panjang kelonggaran positif. Meskipun demikian, beban belum langsung terangkat karena tegangan perlu meningkat hingga 981 N. Waktu pengangkatan S1 sebesar 0,06465 s menunjukkan bahwa kondisi tanpa kelonggaran tidak sama dengan kondisi tali yang sejak awal menahan berat beban. Pada S2 dan S3, kemiringan awal kurva kecepatan sama, yaitu 50 rad/s$^2$, karena inersia dan torsi motor sama. Perbedaan terjadi pada panjang interval sebelum gaya tarik muncul.
+
+Kelonggaran 0,2 m menyebabkan drum mencapai 10 rad/s saat tali tegang, sedangkan kelonggaran 0,1 m menghasilkan 7,071 rad/s. Perbandingannya sebesar $\sqrt{2}$, sesuai hubungan analitik. Kecepatan maksimum setelah batas tersebut masing-masing 10,741 dan 8,477 rad/s. Puncak kecepatan tidak harus tepat pada saat tali tegang karena torsi tali masih dapat lebih kecil daripada torsi motor. Selama $T<1250$ N, drum masih mengalami percepatan positif. Ketika batas tersebut dilampaui, kurva kecepatan mulai menurun. Dengan demikian, perubahan kemiringan kurva memberikan informasi tentang keseimbangan torsi, bukan hanya perubahan arah putaran.
+\subsection{Pengaruh kelonggaran terhadap percepatan sudut}
+\graf{02_alpha_kendur}{Percepatan sudut untuk variasi kelonggaran awal tali.}
+Nilai minimum percepatan sudut berubah dari $-22,272$ rad/s$^2$ pada S1 menjadi $-83,409$ rad/s$^2$ pada S2 dan $-117,720$ rad/s$^2$ pada S3. Magnitudo minimum S3 sekitar 5,29 kali S1. Perbedaan tersebut bukan akibat perubahan inersia, melainkan peningkatan torsi lawan. Sebagai contoh, tegangan maksimum S3 sebesar 4193 N menghasilkan torsi tali 838,6 N m. Torsi resultan menjadi $250-838,6=-588,6$ N m sehingga percepatan sudut sebesar $-117,72$ rad/s$^2$. Perhitungan ini juga menunjukkan bahwa puncak tegangan dan minimum percepatan sudut merupakan dua representasi dari peristiwa yang sama pada inersia tetap.
+\subsection{Pengaruh kelonggaran terhadap tegangan tali}
+\graf{03_tegangan_kendur}{Tegangan tali untuk variasi kelonggaran awal.}
+Pada S2, gaya redaman tepat ketika tali mulai tegang diperkirakan $200(0,2)(7,071)=282,84$ N. Pada S3 nilainya 400 N. Kedua nilai masih di bawah berat beban, sehingga diperlukan tambahan peregangan sebelum pengangkatan. Selisih waktu antara tali tegang dan beban terangkat adalah 9,52 ms pada S2 dan 5,70 ms pada S3. Interval yang lebih pendek pada S3 konsisten dengan laju penggulungan yang lebih besar.
+
+Tegangan maksimum meningkat dari 1806,79 N pada S1 menjadi 3335,23 N pada S2 dan 4193,00 N pada S3. Kenaikan S1 ke S3 sekitar 132,1\%. Energi rotasi pada batas kelonggaran S3 sebesar 250 J, dua kali S2. Setelah tali tegang, energi tersebut berinteraksi dengan kerja motor, energi elastis, gerak beban dan disipasi redaman. Oleh karena itu tegangan puncak tidak meningkat tepat dua kali ketika kelonggaran digandakan. DAF S3 sebesar 4,274 berarti gaya tarik maksimum dalam jendela pengamatan sekitar 4,27 kali berat beban, bukan massa beban bertambah menjadi 427 kg.
+\subsection{Pengaruh inersia terhadap kecepatan sudut}
+\graf{04_omega_inersia}{Kecepatan sudut untuk variasi momen inersia.}
+Pada I1, S2 dan I3, percepatan awal masing-masing 125, 50 dan 31,25 rad/s$^2$. Drum dengan inersia 2 kg m$^2$ mencapai batas kelonggaran pada 0,08944 s, sedangkan inersia 8 kg m$^2$ memerlukan 0,17889 s. Rasio waktu tepat dua karena inersia meningkat empat kali. Kecepatan saat tali tegang berkurang dari 11,180 menjadi 5,590 rad/s. Walaupun energi kinetik pada batas kelonggaran sama sebesar 125 J, kecepatan relatif tali berbeda sehingga gaya redaman awal juga berbeda. Ini menjelaskan mengapa energi awal yang sama tidak menjamin respons transien yang sama.
+\subsection{Pengaruh inersia terhadap percepatan sudut}
+\graf{05_alpha_inersia}{Percepatan sudut untuk variasi momen inersia.}
+Magnitudo percepatan minimum I1 mencapai 255,527 rad/s$^2$, sedangkan I3 sebesar 44,446 rad/s$^2$. Penurunannya sekitar 82,6\%. Pada I1, torsi lawan puncak adalah 761,05 N m, sehingga torsi resultan sebesar $-511,05$ N m dibagi inersia 2 menghasilkan $-255,53$ rad/s$^2$. Pada I3, torsi lawan sebesar 605,57 N m dibagi inersia 8 setelah dikurangi dari torsi motor menghasilkan $-44,45$ rad/s$^2$. Perbedaan ini memperlihatkan dua pengaruh inersia: perubahan respons gaya tali dan perubahan sensitivitas percepatan terhadap torsi resultan. Tidak tepat menjelaskan seluruh selisih hanya dengan faktor $1/I$ karena tegangan juga berubah.
+\subsection{Pengaruh inersia terhadap tegangan tali}
+\graf{06_tegangan_inersia}{Tegangan tali untuk variasi momen inersia.}
+Tegangan maksimum I1 sebesar 3805,27 N, S2 sebesar 3335,23 N dan I3 sebesar 3027,83 N. Peningkatan inersia dari 2 menjadi 8 kg m$^2$ mengurangi tegangan puncak sekitar 20,4\%, lebih kecil daripada penurunan magnitudo percepatan sudut. Pada kondisi awal yang diuji, inersia lebih besar memperlambat pengambilan kelonggaran dan menurunkan kecepatan relatif pada awal peregangan. Akan tetapi, hasil ini tidak membuktikan bahwa menambah inersia selalu mengurangi gaya puncak untuk semua konfigurasi crane. Kekakuan, redaman, profil torsi dan kondisi awal lain dapat mengubah hubungan tersebut.
+
+Setelah beban berada di udara dan tali tetap aktif, dinamika peregangan dapat diturunkan dari $\ddot{x}=r\alpha-a$. Substitusi persamaan gerak menghasilkan
+\begin{equation}\begin{aligned}\ddot{x}+c\left(\frac{r^2}{I}+\frac1m\right)\dot{x}&\\+k\left(\frac{r^2}{I}+\frac1m\right)x&=\frac{r\tau_m}{I}+g.\end{aligned}
+\end{equation}
+Persamaan ini berlaku hanya ketika beban bebas dari lantai dan gaya tali tidak terpotong menjadi nol. Frekuensi alami lokal adalah $\sqrt{k(r^2/I+1/m)}$. Untuk I1, S2 dan I3 nilainya sekitar 38,73; 30,00; dan 27,39 rad/s. Perbedaan frekuensi ini membantu menjelaskan perubahan periode osilasi pada grafik. Redaman menyebabkan osilasi relatif berkurang, tetapi tidak menjamin kecepatan absolut drum menjadi konstan karena motor tetap memasok torsi.
+\section{Evaluasi Instrumentasi Rotary Encoder}
+\subsection{Rantai pengukuran}
+\begin{figure}[!htbp]\centering\begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}[node distance=4mm, every node/.style={font=\small},>=Stealth]
+\node[draw,align=center] (a){Posisi sudut\\model};\node[draw,right=of a,align=center] (b){Sampling dan\\kuantisasi};\node[draw,right=of b,align=center] (c){Cacahan\\encoder};\node[draw,right=of c,align=center] (d){Estimasi\\$\theta,\omega,\alpha$};\draw[->](a)--(b);\draw[->](b)--(c);\draw[->](c)--(d);\end{tikzpicture}\end{adjustbox}\caption{Rantai pengukuran encoder virtual.}\end{figure}
+Encoder incremental dipasang secara konseptual pada poros drum. Dua kanal kuadratur memungkinkan empat perubahan keadaan per periode pulsa. Dengan asumsi 1024 PPR berarti periode pulsa per putaran per kanal, jumlah cacahan adalah 4096 count/putaran. Resolusi sudut menjadi
+\begin{equation}\begin{aligned}q&=\frac{2\pi}{4096}=0,00153398\ \mathrm{rad/count}\\&=0,08789^\circ/\mathrm{count}.\end{aligned}\end{equation}
+Model menggunakan sampling 100 Hz atau interval $T_s=0,01$ s. Posisi model diinterpolasi linier pada waktu sampling, kemudian dibulatkan menjadi cacahan $C_j=\operatorname{round}(\theta_j/q)$. Estimasi posisi adalah $\hat\theta_j=qC_j$. Estimasi kecepatan dan percepatan menggunakan beda mundur:
+\begin{align}\hat\omega_j&=\frac{q(C_j-C_{j-1})}{T_s},\\\hat\alpha_j&=\frac{q(C_j-2C_{j-1}+C_{j-2})}{T_s^2}.
+\end{align}
+Sampel pertama tidak memiliki estimasi kecepatan, dan dua sampel pertama tidak memiliki estimasi percepatan. Nilai tersebut disimpan sebagai NaN, bukan nol. Estimasi dibandingkan dengan keluaran model pada waktu sampling yang sama.
+Kajian galat kuantisasi dan diskretisasi tachometer berbasis encoder serta metode estimasi kecepatan dari incremental encoder menjadi rujukan untuk membedakan resolusi posisi dan kualitas estimasi kecepatan \cite{kukharchuk,barrero}. Metode pada penelitian ini tetap menggunakan beda mundur dengan interval tetap, bukan algoritma penggabungan estimasi berbobot dari penelitian pembanding. Dengan demikian, galat yang dilaporkan merupakan karakteristik algoritma virtual yang digunakan sendiri.
+
+\subsection{Implementasi sampling encoder}
+\begin{lstlisting}[language=Python,caption={Kuantisasi dan beda hingga dari encoder\_model.py}]
+count = round(theta_model / q)
+
+theta_encoder = count * q
+
+if theta_lama is None:
+
+    omega_encoder = math.nan
+
+else:
+
+    omega_encoder = (
+        theta_encoder - theta_lama
+    ) / ts
+
+
+if omega_lama is None or math.isnan(omega_lama):
+
+    alpha_encoder = math.nan
+
+else:
+
+    alpha_encoder = (
+        omega_encoder - omega_lama
+    ) / ts
+\end{lstlisting}
+Cacahan dihitung setelah interpolasi posisi model pada waktu sampling. Variabel \texttt{theta\_lama} dan \texttt{omega\_lama} menyimpan nilai sampel sebelumnya. Penggunaan NaN pada sampel awal mencegah nilai yang belum dapat dihitung masuk sebagai galat nol. Karena percepatan dihitung dari selisih kecepatan yang sudah dikuantisasi, perubahan satu cacahan dapat terlihat jauh lebih besar pada kurva percepatan daripada kurva posisi.
+\subsection{Posisi sudut}
+\graf{07_theta_encoder}{Perbandingan posisi sudut model dan encoder virtual pada S2.}
+Kurva posisi encoder hampir berimpit dengan model karena resolusi sudut relatif kecil dibanding perpindahan drum. Pembulatan ke cacahan terdekat membatasi galat posisi ideal sebesar $q/2=0,000767$ rad. MAE hasil simulasi 0,000381 rad mendekati $q/4$, yaitu nilai harapan galat absolut jika posisi relatif terhadap batas cacahan terdistribusi seragam. Kedekatan tersebut tidak membuktikan distribusi seragam, tetapi konsisten dengan model kuantisasi ideal. Bias positif 0,000116 rad menunjukkan rata-rata estimasi sedikit lebih tinggi pada jendela pengamatan.
+\subsection{Kecepatan sudut}
+\graf{08_omega_encoder}{Perbandingan kecepatan sudut model dan encoder virtual pada S2.}
+Satu perubahan cacahan dalam interval 0,01 s setara dengan perubahan estimasi kecepatan 0,1534 rad/s. Selain kuantisasi, beda mundur memberikan kecepatan rata-rata selama interval sebelumnya. Untuk percepatan yang hampir konstan, estimasi tersebut mendekati kecepatan pada pertengahan interval, bukan tepat pada waktu sampel terakhir. Ketika percepatan bernilai 50 rad/s$^2$, selisih akibat penempatan waktu dapat mencapai sekitar 0,25 rad/s. Saat percepatan berubah tanda, arah galat waktu juga berubah. Hal ini membantu menjelaskan mengapa bias rata-rata kecil tidak berarti seluruh sampel memiliki galat kecil.
+\subsection{Percepatan sudut}
+\graf{09_alpha_encoder}{Perbandingan percepatan sudut model dan encoder virtual pada S2.}
+Estimasi percepatan menggunakan selisih kedua cacahan. Satu satuan perubahan selisih kedua menghasilkan 15,34 rad/s$^2$. Besarnya jauh lebih nyata dibanding resolusi posisi. Jika galat kuantisasi posisi tiap sampel dibatasi oleh $q/2$, batas konservatif kontribusinya terhadap beda kedua adalah $2q/T_s^2=30,68$ rad/s$^2$. Batas ini hanya untuk kuantisasi dan tidak mencakup galat waktu maupun interpolasi. Percepatan juga merupakan besaran yang berubah cepat pada saat tali menegang, sehingga sampling 100 Hz dapat melewatkan sebagian perubahan transien. Encoder tidak mengukur percepatan secara langsung; hasilnya merupakan estimasi dari posisi diskret.
+\subsection{Evaluasi galat}
+Dengan $e_j=\hat z_j-z_j$, metrik yang digunakan adalah
+\begin{equation}\begin{aligned}\mathrm{MAE}&=\frac1n\sum|e_j|,\\\mathrm{RMSE}&=\sqrt{\frac1n\sum e_j^2},\\\mathrm{Bias}&=\frac1n\sum e_j.\end{aligned}
+\end{equation}
+\begin{table}[H]\centering\caption{Galat encoder virtual pada jendela transien S2}\adjustbox{max width=\linewidth}{\begin{tabular}{lrrr}\toprule Besaran&MAE&RMSE&Bias\\\midrule Posisi (rad)&0,000381&0,000431&0,000116\\Kecepatan (rad/s)&0,186850&0,211556&-0,005073\\Percepatan (rad/s$^2$)&14,017788&16,881496&1,622419\\\bottomrule\end{tabular}}\end{table}
+Jendela evaluasi dimulai pada 0,14142 s dan berakhir pada 0,64142 s, sehingga sampel seragam yang masuk adalah 0,15 hingga 0,64 s (50 sampel). RMSE lebih besar daripada MAE karena memberikan bobot lebih besar pada galat yang besar. Ketiga metrik tidak boleh dibandingkan langsung sebagai angka tanpa memperhatikan satuan. Untuk percepatan, RMSE 16,88 rad/s$^2$ setara sekitar 20,2\% dari magnitudo minimum percepatan model S2; ini merupakan normalisasi terhadap puncak, bukan persentase galat setiap sampel. Hasil menunjukkan bahwa estimasi percepatan perlu perhatian lebih daripada posisi. Filter atau estimasi berbasis beberapa sampel dapat mengurangi fluktuasi, tetapi juga berpotensi menunda dan meredam puncak transien. Pengaruhnya belum diuji dalam proyek ini.
+\section{Verifikasi Numerik}
+\subsection{Pemeriksaan analitik dan konsistensi fisika}
+Persamaan \eqref{eq:slack} menghasilkan waktu tegang S2 sebesar 0,14142 s, S3 sebesar 0,2 s, I1 sebesar 0,08944 s dan I3 sebesar 0,17889 s. Nilai tersebut sama dengan rekap karena program memang menggunakan solusi analitik pada fase kendur. Pemeriksaan ini memastikan implementasi fase awal sesuai rumus, tetapi bukan pengujian independen terhadap integrator fase udara. Program juga memeriksa bahwa posisi beban dan tegangan tidak negatif. Untuk S2, perhitungan manual $3335,234/981=3,39983$ sesuai DAF pada CSV. Persamaan \eqref{eq:alpha} menghasilkan $-83,4094$ rad/s$^2$, sesuai minimum percepatan sudut.
+\subsection{Uji konvergensi langkah waktu}
+\begin{table}[H]\centering\caption{Uji konvergensi tegangan puncak (N)}\adjustbox{max width=\linewidth}{\begin{tabular}{lrrr}\toprule Skenario&1 ms&0,5 ms&0,25 ms\\\midrule
+S1 & 1806.793 & 1806.400 & 1806.174\\
+S2 & 3335.234 & 3331.408 & 3329.495\\
+S3 & 4192.996 & 4189.249 & 4187.308\\
+I1 & 3805.268 & 3798.899 & 3795.810\\
+I3 & 3027.832 & 3024.967 & 3023.572\\
+\bottomrule\end{tabular}}\end{table}
+\begin{table}[H]\centering\caption{Uji konvergensi percepatan minimum (rad/s$^2$)}\adjustbox{max width=\linewidth}{\begin{tabular}{lrrr}\toprule Skenario&1 ms&0,5 ms&0,25 ms\\\midrule
+S1 & -22.272 & -22.256 & -22.247\\
+S2 & -83.409 & -83.256 & -83.180\\
+S3 & -117.720 & -117.570 & -117.492\\
+I1 & -255.527 & -254.890 & -254.581\\
+I3 & -44.446 & -44.374 & -44.339\\
+\bottomrule\end{tabular}}\end{table}
+Langkah waktu diperkecil dari 1 ms menjadi 0,5 ms dan 0,25 ms. Pada S2, tegangan puncak turun dari 3335,234 menjadi 3329,495 N, dengan selisih relatif sekitar 0,172\% terhadap hasil langkah terkecil. Magnitudo percepatan minimum turun dari 83,409 menjadi 83,180 rad/s$^2$. Perubahan terbesar terjadi pada percepatan minimum I1, yaitu sekitar 0,3715\% terhadap hasil 0,25 ms. Semua metrik puncak yang dibandingkan berada di bawah target awal 1\%. Perubahan yang makin kecil ketika langkah diperkecil mendukung penggunaan langkah 1 ms untuk studi ini. Namun hasil langkah terkecil bukan solusi eksak, dan konvergensi metrik puncak tidak menjamin galat seluruh lintasan sama kecilnya.
+\subsection{Pembanding MATLAB ode45}
+Metode pembanding menggunakan solver ode45 \cite{matlab}.
+\begin{lstlisting}[language=Matlab,caption={Integrasi fase udara pada validasi\_matlab.m}]
+air = ode45( ...
+    @(t,z) [z(2); ...
+    (tau-r*F(z))/I; ...
+    z(4); F(z)/m-g], ...
+    [ta tmax], za, ...
+    odeset(options, ...
+    'Events', @groundEvent));
+\end{lstlisting}
+Vektor turunan pada fungsi anonim memiliki urutan yang sama dengan keadaan Python. Perbedaan utama terletak pada integrator adaptif ode45 dan pengaturan peristiwa. Oleh sebab itu, pembandingan menguji konsistensi penyelesaian numerik untuk model fisika yang sama, bukan kebenaran model terhadap crane nyata.\par
+
+MATLAB menggunakan integrator ode45 dengan toleransi relatif $10^{-9}$, toleransi absolut $10^{-11}$ dan langkah maksimum 0,00025 s. Metode ini berbeda dari Euler-Cromer yang menggunakan langkah tetap. Pembanding tetap menggunakan parameter dan model fisika yang sama, sehingga pengujian menilai konsistensi numerik, bukan validasi terhadap alat nyata.
+\begin{table}[H]\centering\caption{Perbandingan tegangan puncak dan percepatan minimum}\small\adjustbox{max width=\linewidth}{\begin{tabular}{lrrrr}\toprule &\multicolumn{2}{c}{$T_{max}$ (N)}&\multicolumn{2}{c}{$\alpha_{min}$ (rad/s$^2$)}\\ Skenario&Python&MATLAB&Python&MATLAB\\\midrule
+S1 & 1806.793 & 1805.955 & -22.272 & -22.238\\
+S2 & 3335.234 & 3327.609 & -83.409 & -83.104\\
+S3 & 4192.996 & 4185.228 & -117.720 & -117.409\\
+I1 & 3805.268 & 3792.570 & -255.527 & -254.257\\
+I3 & 3027.832 & 3022.200 & -44.446 & -44.305\\
+\bottomrule\end{tabular}}\end{table}
+\begin{table}[H]\centering\caption{RMSE lintasan Python terhadap MATLAB}\adjustbox{max width=\linewidth}{\begin{tabular}{lrr}\toprule Skenario&$\omega$ (rad/s)&$\alpha$ (rad/s$^2$)\\\midrule
+S1 & 0.003109 & 0.326979\\
+S2 & 0.023621 & 0.163018\\
+S3 & 0.030636 & 0.178791\\
+I1 & 0.054866 & 0.658619\\
+I3 & 0.013826 & 0.081260\\
+\bottomrule\end{tabular}}\end{table}
+\graf{validasi_omega}{Pembanding numerik kecepatan sudut Python dan MATLAB.}
+\graf{validasi_alpha}{Pembanding numerik percepatan sudut Python dan MATLAB.}
+\graf{validasi_T}{Pembanding numerik tegangan tali Python dan MATLAB.}
+Selisih relatif maksimum metrik puncak adalah sekitar 0,4994\%, terjadi pada percepatan minimum I1. Skenario tersebut juga memiliki RMSE kecepatan dan percepatan terbesar, masing-masing 0,05487 rad/s dan 0,65862 rad/s$^2$. Hal ini konsisten dengan respons I1 yang berubah lebih cepat daripada skenario dengan inersia besar. Untuk S2, selisih tegangan puncak antara Python dan MATLAB sebesar 7,625 N atau sekitar 0,229\% terhadap MATLAB. Perbedaan tersebut relatif kecil dibanding perubahan tegangan akibat variasi kelonggaran yang mencapai ratusan hingga ribuan newton. Dengan demikian, tren utama yang diperoleh tidak mudah dijelaskan hanya oleh selisih kedua metode numerik tersebut.
+\subsection{Keterbatasan dan implikasi instrumentasi}
+Model belum memasukkan karakteristik torsi terhadap kecepatan motor, perubahan radius drum akibat lapisan tali, gesekan, massa tali, kelenturan struktur dan ayunan beban. Tali dianggap mempunyai kekakuan dan redaman linear. Parameter nominal belum ditelusurkan ke spesifikasi perangkat industri. Oleh karena itu hasil tidak dapat digunakan untuk menentukan batas pengoperasian crane.
+
+Encoder virtual mengasumsikan pemasangan ideal, tidak ada pulsa hilang, tidak ada jitter waktu dan tidak ada kesalahan eksentrisitas. Pada perangkat nyata, pengukuran tegangan tali membutuhkan sensor gaya tersendiri jika ingin menguji model secara eksperimental. Estimasi gaya melalui percepatan sudut memerlukan pengetahuan torsi motor, inersia dan rugi mekanis yang memadai. Encoder saja tidak cukup untuk memvalidasi tegangan tali. Pengujian lanjutan dapat menggunakan encoder dan load cell yang disinkronkan, dengan prosedur pengangkatan pada perangkat uji yang sesuai dan batas beban yang ditetapkan berdasarkan spesifikasi alat.
+Kajian dinamika knuckle crane dengan pengaruh tekanan angin \cite{urbaswind} memberikan contoh perluasan model untuk kondisi lingkungan. Model sekarang tidak mencakup pengaruh tersebut. Perbedaan cakupan ini perlu diperhatikan apabila hasil simulasi dibandingkan dengan sistem pengangkatan di lapangan.
+
+\section{Implementasi Aplikasi Hoist Dynamics Lab}
+\subsection{Tampilan utama dan pengaturan simulasi}
+Gambar \ref{fig:gui_overview} memperlihatkan halaman System Overview yang digunakan sebagai titik awal pengamatan. Panel navigasi menyediakan tujuh halaman, yaitu System Overview, Rotational Dynamics, Rope Monitoring, Load Motion, Rotary Encoder, Numerical Verification dan Simulation Data. Pada dokumentasi ini skenario S2 dipilih dengan kelonggaran 0,1 m dan inersia 5 kg m$^2$. Indikator menampilkan tegangan maksimum 3335,23 N, kecepatan sudut maksimum 8,477 rad/s, percepatan sudut minimum $-83,409$ rad/s$^2$ dan DAF 3,400. Keempat indikator tersebut dihitung pada interval 0,141 sampai 0,641 s, bukan sepanjang durasi integrasi 5 s.
+
+Pembedaan interval tersebut penting karena tujuan indikator adalah membandingkan respons awal setelah tali menegang. Apabila nilai maksimum kecepatan diambil sepanjang lima detik, percepatan sistem setelah osilasi mereda dapat menghasilkan nilai yang lebih besar dan mengaburkan karakteristik hentakan awal. Nilai indikator juga konsisten dengan persamaan torsi: substitusi $T=3335,23$ N menghasilkan $(250-0,2(3335,23))/5=-83,4092$ rad/s$^2$. DAF yang diperoleh dari pembagian tegangan tersebut dengan 981 N adalah sekitar 3,400.
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{grafik/gui_overview.png}\caption{Dokumentasi halaman System Overview pada skenario S2.}\label{fig:gui_overview}\end{figure}
+\subsection{Animasi gerak drum dan beban}
+Gambar \ref{fig:gui_animasi} menunjukkan animasi sistem pada akhir simulasi, yaitu $t=5$ s. Komponen motor, poros, encoder, drum, tali dan beban digambarkan untuk memperlihatkan hubungan gerak rotasi dan translasi. Tombol Putar dan Ulang serta penggeser waktu memungkinkan pengguna mengamati perubahan keadaan pada waktu yang dipilih. Pada cuplikan tersebut beban berada dalam fase udara, dengan posisi 17,998 m, tegangan 1100,4 N dan kecepatan sudut 33,05 rad/s.
+
+Kecepatan 33,05 rad/s tidak bertentangan dengan indikator maksimum 8,477 rad/s karena keduanya berasal dari interval pengamatan berbeda. Pada kondisi setelah transien mereda, drum dan beban mendekati percepatan yang sama secara kinematis. Dengan mengasumsikan percepatan relatif tali mendekati nol, diperoleh $\alpha=(\tau_m-mgr)/(I+mr^2)=53,8/9=5,978$ rad/s$^2$. Tegangan yang bersesuaian adalah $m(g+r\alpha)=1100,56$ N, mendekati angka pada animasi. Posisi 17,998 m merupakan hasil model dengan torsi konstan dan tanpa batas lintasan fisik. Gambar animasi tidak berskala dan tidak menunjukkan bahwa perangkat nyata dapat mengangkat beban sejauh itu.
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{grafik/gui_animasi.png}\caption{Animasi sistem hoist pada akhir simulasi S2.}\label{fig:gui_animasi}\end{figure}
+\subsection{Pemantauan tegangan tali}
+Halaman Rope Monitoring pada Gambar \ref{fig:gui_rope} menampilkan perubahan tegangan terhadap waktu. Sebelum tali menegang, grafik berada pada nol. Setelah kelonggaran habis, tegangan meningkat hingga melampaui berat beban dan kemudian berosilasi. Beberapa lembah awal mencapai nol, sesuai sifat tali yang tidak dapat memberikan gaya tekan. Amplitudo osilasi berikutnya berkurang akibat redaman. Pada akhir pengamatan tegangan mendekati 1100 N, lebih besar daripada berat statis karena beban masih mengalami percepatan ke atas. Grafik ini merupakan keluaran model gaya, bukan pembacaan load cell.
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{grafik/gui_rope.png}\caption{Halaman Rope Monitoring yang menampilkan respons tegangan tali.}\label{fig:gui_rope}\end{figure}
+\subsection{Visualisasi pengukuran rotary encoder}
+Halaman Rotary Encoder pada Gambar \ref{fig:gui_encoder} menunjukkan bahwa konfigurasi 1024 PPR dengan decoding empat kali menghasilkan 4096 cacahan per putaran. Resolusi sudutnya adalah $360/4096=0,08789^\circ$ atau sekitar 0,001534 rad. Pada sampling 100 Hz, satu cacahan per interval setara dengan perubahan estimasi kecepatan sebesar 0,1534 rad/s. Untuk beda hingga kedua, skala perubahan akibat satu cacahan adalah sekitar 15,34 rad/s$^2$. Angka tersebut menjelaskan mengapa grafik posisi dapat tampak berimpit walaupun estimasi percepatan lebih sensitif terhadap kuantisasi. Halaman ini membantu menghubungkan konfigurasi sensor dengan hasil analisis galat pada bagian sebelumnya, tetapi tidak menggantikan pengujian encoder fisik.
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{grafik/gui_encoder.png}\caption{Konfigurasi dan visualisasi model rotary encoder virtual.}\label{fig:gui_encoder}\end{figure}
+\subsection{Verifikasi numerik dan keterulangan data}
+Halaman Numerical Verification (Gambar \ref{fig:gui_verifikasi}) menyediakan tabel konvergensi lima skenario standar. Pada baris S2 dengan langkah 0,001 s terlihat selisih tegangan maksimum 0,1724\% dan selisih percepatan minimum 0,276\% terhadap hasil acuan langkah lebih kecil. Angka tersebut mendukung penggunaan langkah nominal untuk metrik puncak yang diuji. Tabel ini merupakan pemeriksaan numerik, bukan pembuktian bahwa parameter model sesuai dengan crane nyata. Halaman juga secara eksplisit membedakan verifikasi dari validasi eksperimental.
+
+Halaman Simulation Data (Gambar \ref{fig:gui_data}) menampilkan parameter hasil aktif, termasuk massa, radius, torsi, kekakuan, redaman, gravitasi, durasi, langkah integrasi dan konfigurasi encoder. Tombol unduh parameter memungkinkan konfigurasi hasil dicatat untuk pengulangan simulasi. Tabel data mekanis memperlihatkan kolom waktu, posisi sudut, kecepatan sudut, percepatan sudut, posisi dan kecepatan beban, percepatan translasi, tegangan, torsi tali dan fase. Penyimpanan parameter bersama keluaran penting karena grafik saja tidak cukup untuk menelusuri kondisi awal suatu percobaan numerik.
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{grafik/gui_verifikasi.png}\caption{Dokumentasi halaman Numerical Verification.}\label{fig:gui_verifikasi}\end{figure}
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{grafik/gui_data.png}\caption{Dokumentasi parameter aktif dan data mekanis pada Simulation Data.}\label{fig:gui_data}\end{figure}
+\subsection{Akses aplikasi dan kode sumber}
+Aplikasi dapat diakses melalui \url{https://hoistdynamicslab.streamlit.app/}. Kode sumber tersedia pada repository \url{https://github.com/karina4est-design/Snatch-Lift-Rotary-Encoder}. Gambar \ref{fig:gui_qr} menyediakan akses langsung ke aplikasi. Dokumentasi diambil pada 14 Desember 2026 dari aplikasi yang dijalankan oleh anggota kelompok. Cuplikan membuktikan tampilan skenario S2, tetapi belum merupakan pengujian menyeluruh seluruh tombol, mode eksplorasi dan skenario lain.
+\begin{figure}[!htbp]\centering\includegraphics[width=3cm]{grafik/gui_qr.png}\caption{Kode QR menuju aplikasi Hoist Dynamics Lab.}\label{fig:gui_qr}\end{figure}
+\section{Kesimpulan dan saran}
+Berdasarkan lima skenario, kelonggaran awal yang lebih besar meningkatkan kecepatan sudut ketika tali mulai tegang. Pada inersia 5 kg m$^2$, kelonggaran 0,2 m menghasilkan DAF 4,274 dan percepatan minimum $-117,720$ rad/s$^2$, lebih besar magnitudonya daripada kondisi tanpa kelonggaran. Pada kelonggaran 0,1 m, peningkatan inersia dari 2 menjadi 8 kg m$^2$ mengurangi magnitudo percepatan minimum sekitar 82,6\% dan tegangan puncak sekitar 20,4\%. Hasil mendukung hipotesis untuk rentang parameter yang diuji.
+
+Encoder virtual mampu merepresentasikan posisi sudut dengan RMSE 0,000431 rad. Estimasi kecepatan dan percepatan dipengaruhi kuantisasi serta beda mundur, dengan RMSE masing-masing 0,2116 rad/s dan 16,8815 rad/s$^2$. Uji konvergensi dan pembanding MATLAB menunjukkan selisih metrik puncak di bawah 1\%, tetapi belum merupakan validasi eksperimental. Penelitian berikutnya disarankan menguji resolusi encoder dan frekuensi sampling secara terkontrol serta memperoleh parameter mekanis dari perangkat uji nyata. Penggunaan filter perlu dievaluasi terhadap kemampuan mempertahankan puncak percepatan, bukan hanya mengurangi fluktuasi grafik.
+\begin{thebibliography}{99}
+\bibitem{openstax} OpenStax, \textit{University Physics Volume 1}, bagian 10.7, Newton's Second Law for Rotation. \url{https://openstax.org/books/university-physics-volume-1/pages/10-7-newtons-second-law-for-rotation}.
+\bibitem{colic} M. Čolić, N. Pervan, M. Delić, A. J. Muminović, S. Odžak, and V. Hadžiabdić, ``Mathematical modelling of bridge crane dynamics for the time of non-stationary regimes of working hoist mechanism,'' \textit{Archive of Mechanical Engineering, vol. 69, no. 2, pp. 189--202, 2022}, doi: \url{https://doi.org/10.24425/ame.2022.140415}.
+\bibitem{urbas} A. Urbaś, K. Augustynek, and J. Stadnicki, ``Dynamics analysis of a crane with consideration of a load geometry and a rope sling system,'' \textit{Journal of Sound and Vibration, vol. 572, Art. no. 118133, 2024}, doi: \url{https://doi.org/10.1016/j.jsv.2023.118133}.
+\bibitem{volianiuk} Volianiuk, Mishchuk, and Gorbatyuk, ``Determination of dynamic loads in the crane suspension when lifting a load from a rigid base,'' \textit{Mining, Constructional, Road and Melioration Machines, 2024}, doi: \url{https://doi.org/10.32347/gbdmm.2024.103.0201}.
+\bibitem{chovnyuk} Chovnyuk et al., ``Optimisation of dynamic loads of rope systems of lifting mechanisms of bridge cranes during cargo handling,'' \textit{Scientific Herald of Uzhhorod University, Series Physics, 2022}, doi: \url{https://doi.org/10.54919/2415-8038.2022.51.59-73}.
+\bibitem{nyezhentsev} Nyezhentsev et al., ``The method of calculation and research of dynamic loads and energy losses during the operation of the lifting mechanism of the overhead crane,'' \textit{Mechanics and Advanced Technologies, 2024}, doi: \url{https://doi.org/10.20535/2521-1943.2024.8.4(103).311389}.
+\bibitem{mitrev} R. Mitrev, V. Jivkov, and N. Nikolov, ``A numerical parametric study of the dynamic factor in the rope of a DC-motor-driven hoisting mechanism,'' \textit{Engineering Proceedings, vol. 100, Art. no. 33, 2025 (prosiding)}, doi: \url{https://doi.org/10.3390/engproc2025100033}.
+\bibitem{tomasi} Tomasi and Solazzi, ``Dynamic analysis of an offshore knuckle-boom crane under different load applications laws,'' \textit{Applied Sciences, vol. 15, Art. no. 8100, 2025}, doi: \url{https://doi.org/10.3390/app15148100}.
+\bibitem{chang} Chang et al., ``Dynamic analysis and stability evaluation of floating crane under heaving motion,'' \textit{Ocean Engineering, 2025}, doi: \url{https://doi.org/10.1016/j.oceaneng.2025.120927}.
+\bibitem{project} K. P. Fahma dan R. A. Al-Farizy, \textit{Rancangan Final Proyek Dinamika Rotasi Snatch Lift}, dokumen proyek dan kode simulasi, 2026.
+\bibitem{gonzalez} J. González-Carbajal, ``An analytical model for the drum-rope interaction in hoisting mechanisms and cable-driven systems,'' \textit{Mechanism and Machine Theory, vol. 207, Art. no. 105939, 2025}, doi: \url{https://doi.org/10.1016/j.mechmachtheory.2025.105939}.
+\bibitem{escalona} J. L. Escalona, ``Rope–sheave contact transient analysis in hoisting operations with a bristle model and an arbitrary Lagrangian–Eulerian approach,'' \textit{Multibody System Dynamics, 2025}, doi: \url{https://doi.org/10.1007/s11044-024-10000-w}.
+\bibitem{zhang} N. Zhang, G. Cao, Z. Zhu, K. Wang, and L. Yan, ``Nonlinear dynamics of time-varying curvature balance rope coupled with time-varying length hoisting rope in friction hoisting system,'' \textit{Journal of Sound and Vibration, vol. 567, Art. no. 117910, 2023}, doi: \url{https://doi.org/10.1016/j.jsv.2023.117910}.
+\bibitem{ding} X. Ding, S. Yin, and X. Li, ``Adaptive robust boundary control strategy for tension balance of steel wire rope in double rope winding hoisting system,'' \textit{European Journal of Control, vol. 86, Art. no. 101376, 2025}, doi: \url{https://doi.org/10.1016/j.ejcon.2025.101376}.
+\bibitem{kukharchuk} Kukharchuk, Vasilevskyi, and Holodiuk, ``Results of study of quantization and discretization error of digital tachometers with encoder,'' \textit{ACTA IMEKO, vol. 12, no. 2, 2023}, doi: \url{https://doi.org/10.21014/actaimeko.v12i2.1452}.
+\bibitem{barrero} Barrero, Colodro, and Marsal, ``Angular speed calculation based on incremental encoders, frequency and period estimation techniques and inverse-variance-weighted average method,'' \textit{Energies, vol. 19, Art. no. 2673, 2026}, doi: \url{https://doi.org/10.3390/en19112673}.
+\bibitem{matlab} MathWorks, \textit{ode45: Solve nonstiff differential equations}. \url{https://www.mathworks.com/help/matlab/ref/ode45.html}.
+\bibitem{urbaswind} Urbaś and Stadnicki, ``Dynamics of a knuckle crane carrying a load subjected to wind pressure,'' \textit{Multibody System Dynamics, 2025}, doi: \url{https://doi.org/10.1007/s11044-024-10029-x}.
+\end{thebibliography}
+% Periksa metadata lengkap sembilan artikel tambahan pada penerbit sebelum pengumpulan.
+% Isi kontribusi individu sesuai pekerjaan nyata masing-masing anggota.
+\end{document}
